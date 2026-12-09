@@ -3,6 +3,7 @@ import zipfile
 import re
 from pathlib import Path
 from lxml import etree
+from oletools.olevba import VBA_Parser
 
 
 def analyze_document(file_path):
@@ -11,6 +12,9 @@ def analyze_document(file_path):
     analysis = {
         "filename": file_path.name,
         "macro_references": [],
+        "macro_analysis": [],
+        "suspicious_macro_keywords": [],
+        "auto_execution_indicators": [],
         "embedded_objects": [],
         "activex_components": [],
         "external_relationships": [],
@@ -34,27 +38,21 @@ def analyze_document(file_path):
         with zipfile.ZipFile(file_path, "r") as archive:
             names = archive.namelist()
 
-            # 1. Inspect VBA project references
             for name in names:
-                if name.lower() == "word/vbaproject.bin":
+                lower_name = name.lower()
+
+                if lower_name == "word/vbaproject.bin":
                     analysis["macro_references"].append(name)
 
-            # 2. Inspect embedded OLE objects
-            for name in names:
-                if name.lower().startswith("word/embeddings/"):
+                if lower_name.startswith("word/embeddings/"):
                     analysis["embedded_objects"].append(name)
 
-            # 3. Inspect ActiveX components
-            for name in names:
-                if name.lower().startswith("word/activex/"):
+                if lower_name.startswith("word/activex/"):
                     analysis["activex_components"].append(name)
 
-            # 4. Inspect external relationships
-            for name in names:
-                if name.lower().endswith(".rels"):
+                if lower_name.endswith(".rels"):
                     try:
-                        xml_data = archive.read(name)
-                        root = etree.fromstring(xml_data)
+                        root = etree.fromstring(archive.read(name))
 
                         for relationship in root:
                             if relationship.get("TargetMode") == "External":
@@ -69,14 +67,10 @@ def analyze_document(file_path):
                             f"Relationship parsing error in {name}: {error}"
                         )
 
-            # 5. Inspect selected potentially risky XML patterns
             suspicious_patterns = {
-                "DDE/DDEAUTO field instruction":
-                    rb"\b(?:DDEAUTO|DDE)\b",
-                "External template reference":
-                    rb"attachedTemplate",
-                "Word field instruction":
-                    rb"<w:instrText"
+                "DDE/DDEAUTO field instruction": rb"\b(?:DDEAUTO|DDE)\b",
+                "External template reference": rb"attachedTemplate",
+                "Word field instruction": rb"<w:instrText"
             }
 
             for name in names:
@@ -98,6 +92,53 @@ def analyze_document(file_path):
 
     except (zipfile.BadZipFile, OSError, RuntimeError) as error:
         analysis["errors"].append(str(error))
+        return analysis
+
+    # Inspect VBA macros without executing them.
+    if analysis["macro_references"]:
+        parser = None
+
+        try:
+            parser = VBA_Parser(str(file_path))
+
+            if parser.detect_vba_macros():
+                for filename, stream_path, vba_filename, vba_code in parser.extract_macros():
+                    macro_entry = {
+                        "filename": filename,
+                        "stream": stream_path,
+                        "module": vba_filename,
+                        "code_length": len(vba_code)
+                    }
+
+                    analysis["macro_analysis"].append(macro_entry)
+
+                results = parser.analyze_macros()
+
+                for keyword_type, keyword, description in results:
+                    finding = {
+                        "type": keyword_type,
+                        "keyword": keyword,
+                        "description": description
+                    }
+
+                    if finding not in analysis["suspicious_macro_keywords"]:
+                        analysis["suspicious_macro_keywords"].append(finding)
+
+                    if keyword_type == "AutoExec":
+                        if finding not in analysis["auto_execution_indicators"]:
+                            analysis["auto_execution_indicators"].append(finding)
+
+        except Exception as error:
+            analysis["errors"].append(
+                f"VBA analysis error: {error}"
+            )
+
+        finally:
+            if parser is not None:
+                try:
+                    parser.close()
+                except Exception:
+                    pass
 
     return analysis
 

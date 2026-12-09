@@ -3,6 +3,7 @@ import zipfile
 
 from src.scanner.document_scanner import scan_document
 from src.analyzer.document_analyzer import analyze_document
+from src.reporting.report_generator import generate_report
 
 
 def create_test_docx(path):
@@ -51,4 +52,21 @@ def test_invalid_document_is_handled(tmp_path):
 
     assert result["status"] != "NO_INDICATORS_FOUND"
     assert result["errors"]
+
+
+def test_clean_document_report_assessment(tmp_path):
+    test_file = tmp_path / "clean_report_test.docx"
+    create_test_docx(test_file)
+
+    report = generate_report(test_file)
+
+    assert report["version"] == "0.2.0"
+    assert report["assessment"] == "NO_INDICATORS_FOUND"
+
+    analyzer = report["analyzer_results"]
+
+    assert analyzer["macro_analysis"] == []
+    assert analyzer["suspicious_macro_keywords"] == []
+    assert analyzer["auto_execution_indicators"] == []
+
 

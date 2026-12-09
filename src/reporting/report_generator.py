@@ -12,7 +12,7 @@ def generate_report(file_path):
 
     report = {
         "tool": "DocShield",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "report_time": datetime.now().isoformat(),
         "filename": file_path.name,
         "scanner_results": {},
@@ -20,36 +20,39 @@ def generate_report(file_path):
         "assessment": "NOT_ASSESSED"
     }
 
-    # Run the structural scanner
     scanner_result = scan_document(file_path)
-    report["scanner_results"] = scanner_result
-
-    # Run the deeper document analyzer
     analyzer_result = analyze_document(file_path)
+
+    report["scanner_results"] = scanner_result
     report["analyzer_results"] = analyzer_result
 
-    # Combine findings for a preliminary assessment
-    indicators_found = (
-        scanner_result.get("indicators", [])
-        or scanner_result.get("external_relationships", [])
-        or analyzer_result.get("macro_references", [])
-        or analyzer_result.get("embedded_objects", [])
-        or analyzer_result.get("activex_components", [])
-        or analyzer_result.get("external_relationships", [])
-        or analyzer_result.get("suspicious_xml_patterns", [])
-    )
+    indicators_found = any([
+        scanner_result.get("indicators"),
+        scanner_result.get("external_relationships"),
+        analyzer_result.get("macro_references"),
+        analyzer_result.get("macro_analysis"),
+        analyzer_result.get("suspicious_macro_keywords"),
+        analyzer_result.get("auto_execution_indicators"),
+        analyzer_result.get("embedded_objects"),
+        analyzer_result.get("activex_components"),
+        analyzer_result.get("external_relationships"),
+        analyzer_result.get("suspicious_xml_patterns")
+    ])
 
-    errors_found = (
-        scanner_result.get("errors", [])
-        or analyzer_result.get("errors", [])
+    errors_found = bool(
+        scanner_result.get("errors")
+        or analyzer_result.get("errors")
     )
 
     if errors_found:
         report["assessment"] = "REVIEW_REQUIRED"
+
     elif indicators_found:
         report["assessment"] = "SUSPICIOUS_INDICATORS_FOUND"
+
     elif scanner_result.get("status") == "NO_INDICATORS_FOUND":
         report["assessment"] = "NO_INDICATORS_FOUND"
+
     else:
         report["assessment"] = "REVIEW_REQUIRED"
 
