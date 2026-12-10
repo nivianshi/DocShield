@@ -1,9 +1,13 @@
 
+
 import zipfile
+
+from docx import Document
 
 from src.scanner.document_scanner import scan_document
 from src.analyzer.document_analyzer import analyze_document
 from src.reporting.report_generator import generate_report
+from src.validator.document_validator import validate_document
 
 
 def create_test_docx(path):
@@ -70,3 +74,18 @@ def test_clean_document_report_assessment(tmp_path):
     assert analyzer["auto_execution_indicators"] == []
 
 
+def test_clean_document_passes_validation(tmp_path):
+    test_file = tmp_path / "clean_validation_test.docx"
+
+    document = Document()
+    document.add_paragraph("Harmless DocShield validation test.")
+    document.save(test_file)
+
+    result = validate_document(test_file)
+
+    assert result["status"] == "STRUCTURALLY_VALID"
+    assert result["errors"] == []
+    assert result["missing_relationship_targets"] == []
+    assert result["valid_zip"] is True
+    assert result["crc_check"] is True
+    assert result["main_document_present"] is True
