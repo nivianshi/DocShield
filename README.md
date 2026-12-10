@@ -1,18 +1,19 @@
 # 🛡️ DocShield
 
-**A Python-based security tool for inspecting Microsoft Word documents (.docx and .docm).**
+**A Python-based security tool for inspecting and validating Microsoft Word documents (.docx and .docm).**
 
-DocShield is an ongoing cybersecurity project focused on identifying potentially suspicious components within Microsoft Word documents, generating security reports, and eventually providing document sanitization capabilities.
+DocShield is an ongoing cybersecurity project focused on identifying potentially suspicious components within Microsoft Word documents, analyzing VBA macros, validating document package integrity, and generating structured security reports.
 
 The project is inspired by practical document security challenges and aims to make Word document inspection more accessible to security analysts.
 
 ## 🎯 Project Objectives
 
 - Inspect the internal structure of Word documents.
-- Identify macro-related components.
+- Identify macro-related components and suspicious VBA indicators.
 - Detect embedded OLE objects and ActiveX components.
 - Inspect external document relationships.
 - Identify potentially suspicious XML patterns.
+- Validate ZIP integrity, XML structure, and internal document relationships.
 - Generate structured JSON security reports.
 - Develop safe document sanitization capabilities.
 
@@ -27,10 +28,15 @@ The project is inspired by practical document security challenges and aims to ma
 | ActiveX component detection | Implemented |
 | External relationship inspection | Implemented |
 | Basic XML pattern inspection | Implemented |
+| VBA macro analysis using oletools | Implemented |
+| Auto-execution indicator detection | Implemented |
 | Combined JSON security reporting | Implemented |
-| Detailed VBA macro analysis | Planned |
+| ZIP integrity and CRC validation | Implemented |
+| XML structure validation | Implemented |
+| Internal relationship target validation | Implemented |
+| Automated test suite | Implemented |
 | Document sanitization | Planned |
-| Windows GUI | Planned |
+| Windows desktop GUI | Planned |
 
 ## 🏗️ Project Structure
 
@@ -46,26 +52,36 @@ DocShield/
 │   │
 │   ├── sanitizer/
 │   │
+│   ├── validator/
+│   │   └── document_validator.py
+│   │
 │   └── reporting/
 │       └── report_generator.py
 │
 ├── tests/
+│   └── test_docshield.py
+│
 ├── samples/
 ├── output/
 ├── logs/
 ├── docs/
 ├── .gitignore
+├── LICENSE
+├── requirements.txt
 └── README.md
 ```
 
 ## ⚙️ Technology Stack
 
-- Python
+- Python 3
 - ZIP-based Office document inspection
-- lxml
-- oletools (planned for detailed VBA analysis)
-- JSON reporting
-- Git and GitHub
+- lxml – XML parsing and validation
+- oletools – VBA macro analysis
+- python-docx – DOCX test document generation
+- defusedxml – Secure XML processing support
+- pytest – Automated testing
+- JSON – Security reporting
+- Git and GitHub – Version control
 
 ## 🚀 Getting Started
 
@@ -91,7 +107,7 @@ Activate it on Windows:
 ### 3. Install dependencies
 
 ```bash
-pip install lxml
+pip install -r requirements.txt
 ```
 
 ### 4. Run DocShield
@@ -104,28 +120,66 @@ Enter the path to a supported `.docx` or `.docm` document when prompted.
 
 The combined JSON report will be saved in the `output/` directory.
 
-## 🔍 Detection Methodology
+## 🔍 Detection and Validation Methodology
 
-DocShield currently performs structural inspection of ZIP-based Microsoft Word documents.
+DocShield currently performs structural inspection and security analysis of ZIP-based Microsoft Word documents.
 
-It examines:
+### Document Scanner
+
+Examines:
 
 - VBA project references.
 - Embedded object directories.
 - ActiveX component directories.
-- External relationships in relationship XML files.
-- Selected XML patterns.
+- External relationships.
+- Selected suspicious XML patterns.
+- SHA-256 file hashes.
 
-The scanner also calculates a SHA-256 hash to support file identification and investigation.
+### Document Analyzer
+
+Uses `oletools` to examine VBA-related content, including:
+
+- VBA macro references.
+- Suspicious macro keywords.
+- Auto-execution indicators.
+- Embedded object and ActiveX references.
+
+### Document Validator
+
+Checks the structural integrity of Word document packages through:
+
+- ZIP archive integrity.
+- CRC verification.
+- Main Word document presence.
+- `[Content_Types].xml` parsing.
+- XML and relationship file parsing.
+- Missing internal relationship targets.
+
+A `STRUCTURALLY_VALID` result indicates that the implemented structural checks passed. It does not guarantee that Microsoft Word will open the document successfully.
+
+### Security Reporting
+
+Combines scanner and analyzer results into a structured JSON report with an overall assessment.
 
 ## 🧪 Testing
 
-Initial development tests include:
+DocShield includes automated tests covering:
 
-- A harmless DOCX document.
-- A synthetic DOCM ZIP fixture containing a dummy VBA project marker.
+- Harmless DOCX structural scanning.
+- Synthetic VBA project reference detection.
+- Invalid document handling.
+- Integrated JSON report assessment.
+- Clean DOCX package validation.
 
-These tests validate basic structural detection and reporting behaviour. They do not establish the ability to detect actual malware.
+Run the test suite:
+
+```bash
+python -m pytest tests/test_docshield.py -v
+```
+
+**Current test result:** 5 passed.
+
+The synthetic VBA fixture contains a harmless dummy marker. These tests validate basic structural detection and reporting behaviour; they do not establish the ability to detect all real-world malware.
 
 ## ⚠️ Limitations and Disclaimer
 
@@ -134,7 +188,7 @@ DocShield is an experimental cybersecurity project under active development.
 - Finding a VBA project or embedded object does not automatically mean a document is malicious.
 - A result of `NO_INDICATORS_FOUND` does not guarantee that a document is safe.
 - Current XML pattern matching is preliminary and may produce false positives.
-- Detailed VBA source analysis is not yet implemented.
+- Structural validation does not guarantee Microsoft Word compatibility.
 - Document sanitization is not yet implemented.
 - The tool should not replace antivirus software, endpoint protection, or professional malware analysis.
 
@@ -144,13 +198,16 @@ Do not open suspicious documents or enable their macros merely to test this tool
 
 - [x] Initial DOCX/DOCM structural scanner
 - [x] SHA-256 hashing
-- [x] Basic document component analyzer
+- [x] Document component analysis
+- [x] VBA macro analysis using oletools
 - [x] Combined JSON reporting
-- [ ] Detailed VBA macro analysis using oletools
-- [ ] Improved XML and relationship analysis
+- [x] ZIP integrity validation
+- [x] XML and relationship validation
+- [x] Initial automated test suite
+- [ ] Improved Open XML package validation
 - [ ] Suspicious embedded object analysis
-- [ ] Automated test suite
 - [ ] Safe document sanitization
+- [ ] Post-sanitization structural and openability validation
 - [ ] Windows desktop GUI
 - [ ] Improved security reporting
 
